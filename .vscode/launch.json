@@ -1,0 +1,6 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "type": "node", "request": "launch", "name": "JAVA VISION (local)", "program": "${workspaceFolder}/server.js", "env": { "PORT": "3000" } }
+  ]
+}

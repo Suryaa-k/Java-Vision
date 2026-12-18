@@ -1,0 +1,17 @@
+# Render Blueprint: create the service with "New > Blueprint" and point it at this repository.
+services:
+  - type: web
+    name: java-vision
+    runtime: docker
+    plan: free            # fine for demos. Use "starter" or higher to avoid sleeping and for more concurrent users.
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: MAX_CONCURRENT_JOBS   # simultaneous compile/run/trace jobs; raise it only on larger plans
+        value: "1"
+      - key: MAX_QUEUE
+        value: "20"
+      - key: RUN_TIMEOUT_MS
+        value: "5000"
+      - key: RATE_PER_MIN          # requests per minute per IP for run/trace/judge
+        value: "40"
