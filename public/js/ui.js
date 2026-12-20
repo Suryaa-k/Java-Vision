@@ -1,4 +1,5 @@
 import { h } from './dom.js';
+import { hintBox } from './help.js';
 
 /** Drag handle that resizes a CSS variable on `container` (pixels). axis 'x' = columns, 'y' = rows. */
 export function splitter(container, varName, { axis = 'x', min = 220, max = 900, initial } = {}) {
@@ -21,9 +22,9 @@ export function splitter(container, varName, { axis = 'x', min = 220, max = 900,
 export function showRun(el, r) {
   el.replaceChildren();
   const line = (cls, text) => el.append(h('pre', { class: 'out ' + cls }, text));
-  if (r.phase === 'compile') { line('err', r.compileOutput || 'Compilation failed.'); line('status err', 'Compilation failed.'); return; }
+  if (r.phase === 'compile') { line('err', r.compileOutput || 'Compilation failed.'); line('status err', 'Compilation failed. Nothing ran, because the compiler found a mistake in the code.'); el.append(hintBox(r.compileOutput)); return; }
   if (r.stdout) line('', r.stdout);
-  if (r.stderr) line('err', r.stderr);
+  if (r.stderr) { line('err', r.stderr); el.append(hintBox(r.stderr)); }
   if (r.truncated) line('warn', 'Output was cut at 64 KB.');
   if (r.timedOut) line('status err', 'Stopped: time limit exceeded (' + (r.ms / 1000).toFixed(1) + ' s). Check for an infinite loop.');
   else line('status ' + (r.exitCode === 0 ? 'ok' : 'err'), (r.exitCode === 0 ? 'Process finished successfully' : 'Process exited with code ' + r.exitCode) + ` · ${r.ms} ms`);

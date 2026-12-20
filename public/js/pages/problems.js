@@ -2,6 +2,7 @@ import { h, api, store, toast, handoff, progress } from '../dom.js';
 import { createEditor } from '../editor.js';
 import { splitter, spinner, badge, showRun } from '../ui.js';
 import { highlightJava } from '../trace-render.js';
+import { hintBox } from '../help.js';
 
 const code = src => h('pre', { class: 'codeblock' }, h('code', { html: src.split('\n').map(highlightJava).join('\n') }));
 
@@ -75,13 +76,13 @@ async function workspace(view, id) {
     progress.attempt(id);
     try {
       const r = await api('/judge', { problemId: id, code: editor.get(), mode });
-      if (r.compileOutput) { results.replaceChildren(h('div', { class: 'verdict err' }, r.verdict), h('pre', { class: 'out err boxed' }, r.compileOutput)); }
+      if (r.compileOutput) { results.replaceChildren(h('div', { class: 'verdict err' }, r.verdict), h('pre', { class: 'out err boxed' }, r.compileOutput), hintBox(r.compileOutput)); }
       else {
         const ok = r.verdict === 'Accepted';
         if (ok && mode === 'all') { progress.solve(id); toast('Accepted! Problem marked as solved.', 'ok'); }
         results.replaceChildren(h('div', { class: 'verdict ' + (ok ? 'ok' : 'err') }, mode === 'samples' && ok ? 'Examples passed' : r.verdict), h('p', { class: 'muted' }, `${r.passed} of ${r.total} test cases passed · slowest run ${r.maxMs} ms`),
           h('div', { class: 'cases' }, r.results.map(t => h('details', { class: 'case ' + (t.status === 'Passed' ? 'ok' : 'err'), open: t.status !== 'Passed' && !!t.input }, h('summary', {}, `Test ${t.n}${t.sample ? ' (example)' : ' (hidden)'} · ${t.status} · ${t.ms} ms`),
-            t.input ? h('div', { class: 'io3' }, h('div', {}, h('span', { class: 'muted' }, 'Input'), h('pre', {}, t.input)), h('div', {}, h('span', { class: 'muted' }, 'Expected'), h('pre', {}, t.expected)), h('div', {}, h('span', { class: 'muted' }, 'Your output'), h('pre', {}, t.actual || '(nothing)'))) : null, t.stderr ? h('pre', { class: 'out err' }, t.stderr) : null))));
+            t.input ? h('div', { class: 'io3' }, h('div', {}, h('span', { class: 'muted' }, 'Input'), h('pre', {}, t.input)), h('div', {}, h('span', { class: 'muted' }, 'Expected'), h('pre', {}, t.expected)), h('div', {}, h('span', { class: 'muted' }, 'Your output'), h('pre', {}, t.actual || '(nothing)'))) : null, t.stderr ? h('pre', { class: 'out err' }, t.stderr) : null, t.stderr ? hintBox(t.stderr) : null))));
       }
     } catch (e) { results.replaceChildren(h('pre', { class: 'out err boxed' }, e.message)); }
     busy = false;

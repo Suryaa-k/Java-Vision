@@ -2,6 +2,7 @@ import { h, store, progress, toast } from '../dom.js';
 import { LESSONS } from '../data/lessons.js';
 import { setTheme } from '../main.js';
 import { api } from '../dom.js';
+import { startTour } from '../help.js';
 
 export async function mount(view) {
   const p = progress.all(), prefs = store.get('prefs', { fontSize: 14, tabSize: 4 });
@@ -23,7 +24,7 @@ export async function mount(view) {
       h('section', { class: 'panel pad' }, h('h3', {}, 'Preferences'),
         h('label', { class: 'field' }, h('span', {}, 'Display name'), nameIn), h('label', { class: 'field' }, h('span', {}, 'Theme'), h('select', { 'aria-label': 'Theme', onchange: e => setTheme(e.target.value) }, ...['dark', 'light'].map(t => h('option', { value: t, selected: document.documentElement.dataset.theme === t }, t[0].toUpperCase() + t.slice(1))))),
         h('label', { class: 'field' }, h('span', {}, 'Editor font size'), fs), h('label', { class: 'field' }, h('span', {}, 'Tab size'), ts),
-        h('div', { class: 'toolbar left' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { store.set('name', nameIn.value.trim()); store.set('prefs', { fontSize: Math.max(11, Math.min(24, +fs.value || 14)), tabSize: +ts.value }); toast('Preferences saved. Editors pick them up the next time they open.', 'ok'); } }, 'Save'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: store.get('beginner', true), onchange: e => store.set('beginner', e.target.checked) }), 'Open the "How to use this page" guide automatically on pages I have not seen'), h('div', { class: 'toolbar left' }, h('button', { class: 'btn', type: 'button', onclick: startTour }, 'Take the tour again'), h('button', { class: 'btn primary', type: 'button', onclick: () => { store.set('name', nameIn.value.trim()); store.set('prefs', { fontSize: Math.max(11, Math.min(24, +fs.value || 14)), tabSize: +ts.value }); toast('Preferences saved. Editors pick them up the next time they open.', 'ok'); } }, 'Save'),
           h('button', { class: 'btn ghost danger', type: 'button', onclick: () => { if (confirm('Erase all saved code, progress and preferences from this browser?')) { Object.keys(localStorage).filter(k => k.startsWith('jv:')).forEach(k => localStorage.removeItem(k)); toast('Local data erased.'); location.hash = '#/'; location.reload(); } } }, 'Erase local data'))),
       h('section', { class: 'panel pad' }, h('h3', {}, 'Execution engine'), h('p', {}, status), h('p', { class: 'muted' }, 'Programs run in separate JVM processes with a time limit, memory limit and output cap.')),
       h('section', { class: 'panel pad' }, h('h3', {}, 'Keyboard shortcuts'), h('ul', { class: 'keys' }, h('li', {}, h('kbd', {}, 'Ctrl'), '+', h('kbd', {}, 'Enter'), ' run code'), h('li', {}, h('kbd', {}, '→'), ' / ', h('kbd', {}, '←'), ' step forward / back'), h('li', {}, h('kbd', {}, 'Space'), ' play or pause')))));

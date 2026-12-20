@@ -1,8 +1,23 @@
 import { h, toast } from '../dom.js';
 import { createPlayer } from '../player.js';
 import * as A from '../dsa-algos.js';
+import { rbSection, heapSection, trieSection, rangeSection, dsuSection } from '../dsa-adv.js';
 
-const TABS = [['sorting', 'Sorting'], ['searching', 'Searching'], ['structures', 'Data structures'], ['bst', 'Trees (BST / AVL)'], ['graphs', 'Graphs'], ['recursion', 'Recursion & backtracking'], ['dp', 'Dynamic programming']];
+const TABS = [['sorting', 'Sorting'], ['searching', 'Searching'], ['structures', 'Stack, queue, list, hash'], ['bst', 'Trees (BST / AVL)'], ['rb', 'Red-black tree'], ['heap', 'Heap'], ['trie', 'Trie'], ['range', 'Segment & Fenwick'], ['dsu', 'Disjoint set'], ['graphs', 'Graphs'], ['recursion', 'Recursion & backtracking'], ['dp', 'Dynamic programming']];
+const BLURB = {
+  sorting: 'Sorting puts items in order. Pick an algorithm, press Play, and watch it compare (orange) and swap (red) bars until everything turns green.',
+  searching: 'Searching finds a value inside a list. Linear search checks one by one; the others use the sorted order to skip large parts.',
+  structures: 'These are the everyday containers: a stack (last in, first out), a queue (first in, first out), a linked list (chained boxes) and a hash table (buckets). Use the buttons to add and remove items.',
+  bst: 'A binary search tree keeps smaller values on the left and larger on the right, so searching is quick. Turn on AVL to see it rebalance itself.',
+  rb: 'A red-black tree is another self-balancing tree. It uses colours instead of heights, and explains every recolouring and rotation in plain words.',
+  heap: 'A heap always keeps the smallest (or largest) item on top. It is the structure behind priority queues. It is drawn both as an array and as a tree.',
+  trie: 'A trie (say "try") stores words letter by letter, so words with the same beginning share a path. It powers autocomplete.',
+  range: 'Two clever trees that answer "what is the sum from position A to B?" quickly even while the numbers keep changing.',
+  dsu: 'Union-find keeps track of groups. Join two items and the groups merge; ask whether two items are connected in an instant.',
+  graphs: 'A graph is dots (nodes) joined by lines (edges). Edit the graph by clicking, choose an algorithm and press Run. Ten algorithms are included, from BFS to strongly connected components.',
+  recursion: 'Recursion means a method calls itself on a smaller problem. These animations show each call, each choice and each undo (backtrack).',
+  dp: 'Dynamic programming solves a big problem by filling a table of small answers, each computed only once. Watch which earlier cells each new cell uses.'
+};
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const field = (label, input) => h('label', { class: 'field' }, h('span', {}, label), input);
 const sel = (opts, value, onchange, label) => h('select', { 'aria-label': label, onchange: e => onchange(e.target.value) }, ...opts.map(([v, t]) => h('option', { value: v, selected: v === value }, t)));
@@ -16,7 +31,7 @@ export async function mount(view, { parts }) {
   function show(key) {
     clean(); tab = key; history.replaceState(null, '', '#/dsa/' + key);
     tabs.replaceChildren(...TABS.map(([k, t]) => h('button', { class: 'tab' + (k === key ? ' on' : ''), role: 'tab', 'aria-selected': k === key, type: 'button', onclick: () => show(k) }, t)));
-    body.replaceChildren(); SECTIONS[key](body);
+    body.replaceChildren(h('p', { class: 'blurb' }, BLURB[key])); SECTIONS[key](body);
   }
   /** Mounts a player + a render function that receives (frame, index). */
   function play(host, frames, render, opts = {}) {
@@ -26,7 +41,8 @@ export async function mount(view, { parts }) {
     host.replaceChildren(player.el, stage);
     render(stage, frames[0], 0);
   }
-  const SECTIONS = { sorting, searching, structures, bst, graphs, recursion, dp };
+  const ctx = { get timers() { return timers; } };
+  const SECTIONS = { sorting, searching, structures, bst, graphs, recursion, dp, rb: r => rbSection(r), heap: r => heapSection(r, ctx), trie: r => trieSection(r, ctx), range: r => rangeSection(r), dsu: r => dsuSection(r) };
 
   // ---------------------------------------------------------------- sorting
   function sorting(root) {
@@ -129,16 +145,20 @@ export async function mount(view, { parts }) {
   }
 
   // ---------------------------------------------------------------- graphs
+  function matrixTable(m) {
+    return h('div', { class: 'tablewrap' }, h('table', { class: 'dpt' }, h('thead', {}, h('tr', {}, h('th', {}, 'from \\ to'), m.labels.map(l => h('th', {}, l)))), h('tbody', {}, m.d.map((row, i) => h('tr', {}, h('th', {}, m.labels[i]), row.map((x, j) => h('td', { class: m.cell && m.cell[0] === i && m.cell[1] === j ? 'cur' : (m.k === i || m.k === j ? 'dep' : '') }, x === Infinity ? '∞' : x)))))));
+  }
   function graphs(root) {
     let g = { nodes: [{ id: 1, x: 90, y: 90 }, { id: 2, x: 290, y: 50 }, { id: 3, x: 290, y: 190 }, { id: 4, x: 500, y: 90 }, { id: 5, x: 500, y: 250 }, { id: 6, x: 90, y: 250 }], edges: [{ a: 1, b: 2, w: 4 }, { a: 1, b: 3, w: 2 }, { a: 2, b: 3, w: 1 }, { a: 2, b: 4, w: 5 }, { a: 3, b: 5, w: 8 }, { a: 4, b: 5, w: 3 }, { a: 1, b: 6, w: 6 }, { a: 3, b: 6, w: 7 }], directed: false };
-    let mode = 'edge', algo = 'bfs', start = 1, pending = null, frame = null; const out = h('div', {}), w = num(1, 1, 99, 'Edge weight', 60), startSel = h('select', { 'aria-label': 'Start node', onchange: e => { start = +e.target.value; } }), svg = h('div', { class: 'graph-host' }), note = h('p', { class: 'explain' }, 'Edge mode: click one node, then another, to connect them with the weight on the left.');
+    let mode = 'edge', algo = 'bfs', start = 1, pending = null, frame = null; const out = h('div', {}), w = num(1, -20, 99, 'Edge weight', 60), dirBox = h('input', { type: 'checkbox', onchange: e => { g.directed = e.target.checked; frame = null; draw(); } }), startSel = h('select', { 'aria-label': 'Start node', onchange: e => { start = +e.target.value; } }), svg = h('div', { class: 'graph-host' }), note = h('p', { class: 'explain' }, 'Edge mode: click one node, then another, to connect them with the weight on the left.');
+    const PAL = ['#F59E0B88', '#22C55E88', '#3B82F688', '#EC489988', '#A855F788', '#14B8A688'];
     const nextId = () => Math.max(0, ...g.nodes.map(n => n.id)) + 1;
     function syncStart() { startSel.replaceChildren(...g.nodes.map(n => h('option', { value: n.id, selected: n.id === start }, 'Start ' + n.id))); if (!g.nodes.some(n => n.id === start) && g.nodes[0]) start = g.nodes[0].id; }
     function draw() {
       const f = frame, vis = new Set(f?.visited), fr = new Set(f?.frontier), tr = (a, b) => f?.tree.some(t => (t[0] === a && t[1] === b) || (!g.directed && t[0] === b && t[1] === a));
       let s = `<svg viewBox="0 0 620 320" role="img" aria-label="Interactive graph canvas"><defs><marker id="ga" viewBox="0 0 10 10" refX="28" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="ge-head"/></marker></defs>`;
       g.edges.forEach((e, i) => { const A_ = g.nodes.find(n => n.id === e.a), B = g.nodes.find(n => n.id === e.b); if (!A_ || !B) return; s += `<g class="ge${tr(e.a, e.b) ? ' tree' : ''}" data-edge="${i}"><line x1="${A_.x}" y1="${A_.y}" x2="${B.x}" y2="${B.y}" ${g.directed ? 'marker-end="url(#ga)"' : ''}/><rect x="${(A_.x + B.x) / 2 - 11}" y="${(A_.y + B.y) / 2 - 10}" width="22" height="18" rx="4"/><text x="${(A_.x + B.x) / 2}" y="${(A_.y + B.y) / 2 + 4}" text-anchor="middle">${e.w}</text></g>`; });
-      g.nodes.forEach(n => { s += `<g class="gn${vis.has(n.id) ? ' vis' : ''}${fr.has(n.id) ? ' fr' : ''}${f?.current === n.id ? ' cur' : ''}${pending === n.id ? ' pend' : ''}" data-node="${n.id}"><circle cx="${n.x}" cy="${n.y}" r="20"/><text x="${n.x}" y="${n.y + 5}" text-anchor="middle">${n.id}</text>${f?.dist ? `<text x="${n.x}" y="${n.y + 36}" text-anchor="middle" class="dist">${f.dist[n.id] === Infinity ? '∞' : f.dist[n.id]}</text>` : ''}</g>`; });
+      g.nodes.forEach(n => { s += `<g class="gn${vis.has(n.id) ? ' vis' : ''}${fr.has(n.id) ? ' fr' : ''}${f?.current === n.id ? ' cur' : ''}${pending === n.id ? ' pend' : ''}" data-node="${n.id}"><circle cx="${n.x}" cy="${n.y}" r="20"${f?.comp && f.comp[n.id] !== undefined ? ` style="fill:${PAL[f.comp[n.id] % PAL.length]}"` : ''}/><text x="${n.x}" y="${n.y + 5}" text-anchor="middle">${n.id}</text>${f?.dist ? `<text x="${n.x}" y="${n.y + 36}" text-anchor="middle" class="dist">${f.dist[n.id] === Infinity ? '∞' : f.dist[n.id]}</text>` : ''}</g>`; });
       svg.innerHTML = s + '</svg>';
     }
     svg.addEventListener('click', e => {
@@ -150,15 +170,18 @@ export async function mount(view, { parts }) {
     function run() {
       if (!g.nodes.length) return toast('Add some nodes first.', 'err'); pending = null;
       if (algo === 'prim' || algo === 'kruskal') g.directed = false;
+      if (A.NEEDS_DIRECTED.has(algo)) { g.directed = true; }
+      dirBox.checked = g.directed;
+      if (algo === 'dijkstra' && g.edges.some(e => e.w < 0)) return toast('Dijkstra cannot handle negative weights. Use Bellman-Ford for those.', 'err');
       const frames = A.graphFrames(algo, g, start);
-      play(out, frames, (stage, f) => { frame = f; draw(); stage.replaceChildren(h('p', { class: 'explain' }, f.note), f.dist ? h('p', { class: 'muted' }, 'Distances: ' + Object.entries(f.dist).map(([k, d]) => `${k}=${d === Infinity ? '∞' : d}`).join('  ')) : null, h('p', { class: 'muted' }, f.frontier?.length ? `Frontier: ${f.frontier.join(', ')}` : '')); });
+      play(out, frames, (stage, f) => { frame = f; draw(); stage.replaceChildren(h('p', { class: 'explain' }, f.note), f.order ? h('p', { class: 'muted' }, 'Order so far: ' + (f.order.join(' → ') || '(none yet)')) : null, f.matrix ? matrixTable(f.matrix) : null, f.dist ? h('p', { class: 'muted' }, 'Distances: ' + Object.entries(f.dist).map(([k, d]) => `${k}=${d === Infinity ? '∞' : d}`).join('  ')) : null, h('p', { class: 'muted' }, f.frontier?.length ? `Frontier: ${f.frontier.join(', ')}` : '')); });
     }
     const modeBtn = (m, t) => h('button', { class: 'btn small' + (mode === m ? ' primary' : ''), type: 'button', onclick: e => { mode = m; pending = null; [...e.target.parentNode.querySelectorAll('button')].forEach(b => b.classList.remove('primary')); e.target.classList.add('primary'); note.textContent = { node: 'Node mode: click empty canvas space to add a node.', edge: 'Edge mode: click one node, then another, to connect them.', delete: 'Delete mode: click a node or an edge weight to remove it.' }[m]; } }, t);
     syncStart();
     root.append(h('div', { class: 'controls' }, h('span', { class: 'muted' }, 'Edit:'), h('div', { class: 'seg' }, modeBtn('node', 'Add node'), modeBtn('edge', 'Add edge'), modeBtn('delete', 'Delete')), field('Weight', w),
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: e => { g.directed = e.target.checked; frame = null; draw(); } }), 'Directed'), h('button', { class: 'btn ghost small', type: 'button', onclick: () => { g.nodes = []; g.edges = []; frame = null; syncStart(); draw(); } }, 'Clear graph')),
+      h('label', { class: 'check' }, dirBox, 'Directed'), h('button', { class: 'btn ghost small', type: 'button', onclick: () => { g.nodes = []; g.edges = []; frame = null; syncStart(); draw(); } }, 'Clear graph')),
       h('div', { class: 'controls' }, field('Algorithm', sel(Object.entries(A.GRAPH_ALGOS), algo, v => { algo = v; }, 'Graph algorithm')), startSel, h('button', { class: 'btn primary', type: 'button', onclick: run }, 'Run')), svg, note, out,
-      h('div', { class: 'legend' }, h('span', { class: 'k sorted' }, 'visited'), h('span', { class: 'k cmp' }, 'in queue / frontier'), h('span', { class: 'k cur' }, 'current'), h('span', { class: 'k tree' }, 'tree edge')));
+      h('div', { class: 'legend' }, h('span', { class: 'k sorted' }, 'visited'), h('span', { class: 'k cmp' }, 'in queue / frontier'), h('span', { class: 'k cur' }, 'current'), h('span', { class: 'k tree' }, 'tree / result edge')), h('p', { class: 'note' }, 'Negative edge weights only make sense for Bellman-Ford and Floyd-Warshall. Topological sort and strongly connected components need a directed graph, so the Directed box is ticked for you.'));
     draw();
   }
 
